@@ -65,8 +65,8 @@ public class FilmService {
         log.info("Пользователь с id = {} удалил лайк у фильма с id = {}", userId, filmId);
     }
 
-    public List<Film> getPopular(int count) {
-        if (count <= 0) {
+    public List<Film> getPopular(Integer count) {
+        if (count == null || count <= 0) {
             log.warn("Ошибка получения популярных фильмов: некорректный count = {}", count);
             throw new ValidationException("Параметр count должен быть положительным числом");
         }
