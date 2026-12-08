@@ -5,6 +5,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import ru.yandex.practicum.filmorate.exception.NotFoundException;
 import ru.yandex.practicum.filmorate.exception.ValidationException;
+import ru.yandex.practicum.filmorate.model.FriendshipStatus;
 import ru.yandex.practicum.filmorate.model.User;
 import ru.yandex.practicum.filmorate.storage.UserStorage;
 
@@ -51,8 +52,8 @@ public class UserService {
             log.warn("Ошибка добавления в друзья: пользователь с id = {} пытается добавить сам себя", userId);
             throw new ValidationException("Пользователь не может добавить сам себя в друзья");
         }
-        user.getFriends().add(friendId);
-        friend.getFriends().add(userId);
+        user.getFriends().put(friendId, FriendshipStatus.CONFIRMED);
+        friend.getFriends().put(userId, FriendshipStatus.CONFIRMED);
         log.info("Пользователи с id = {} и id = {} теперь друзья", userId, friendId);
     }
 
@@ -67,7 +68,7 @@ public class UserService {
     public List<User> getFriends(Long userId) {
         User user = findById(userId);
         log.debug("Запрос списка друзей пользователя с id = {}", userId);
-        return user.getFriends().stream()
+        return user.getFriends().keySet().stream()
                 .map(this::findById)
                 .toList();
     }
@@ -75,9 +76,9 @@ public class UserService {
     public List<User> getCommonFriends(Long userId, Long otherId) {
         User user = findById(userId);
         User other = findById(otherId);
-        Set<Long> otherFriends = other.getFriends();
+        Set<Long> otherFriends = other.getFriends().keySet();
         log.debug("Запрос общих друзей пользователей с id = {} и id = {}", userId, otherId);
-        return user.getFriends().stream()
+        return user.getFriends().keySet().stream()
                 .filter(otherFriends::contains)
                 .map(this::findById)
                 .toList();

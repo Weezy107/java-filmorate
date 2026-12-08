@@ -9,7 +9,6 @@ import ru.yandex.practicum.filmorate.model.User;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
 
@@ -41,7 +40,7 @@ public class InMemoryUserStorage implements UserStorage {
             throw new ValidationException("Пользователь не может быть null");
         }
         if (user.getFriends() == null) {
-            user.setFriends(new HashSet<>());
+            user.setFriends(new HashMap<>());
         }
         user.setId(nextId++);
         users.put(user.getId(), user);
@@ -65,9 +64,9 @@ public class InMemoryUserStorage implements UserStorage {
             throw new NotFoundException("Пользователь с id = " + user.getId() + " не найден");
         }
         if (user.getFriends() == null) {
-            user.setFriends(new HashSet<>(existing.getFriends()));
+            user.setFriends(new HashMap<>(existing.getFriends()));
         } else if (user.getFriends().isEmpty() && !existing.getFriends().isEmpty()) {
-            user.setFriends(new HashSet<>(existing.getFriends()));
+            user.setFriends(new HashMap<>(existing.getFriends()));
         }
         users.put(user.getId(), user);
         log.info("Обновлён пользователь: {}", user);
