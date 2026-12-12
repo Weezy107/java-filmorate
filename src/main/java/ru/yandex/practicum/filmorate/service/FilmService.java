@@ -2,16 +2,19 @@ package ru.yandex.practicum.filmorate.service;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import ru.yandex.practicum.filmorate.exception.NotFoundException;
 import ru.yandex.practicum.filmorate.exception.ValidationException;
 import ru.yandex.practicum.filmorate.model.Film;
+import ru.yandex.practicum.filmorate.model.Genre;
 import ru.yandex.practicum.filmorate.storage.FilmStorage;
+import ru.yandex.practicum.filmorate.storage.GenreStorage;
+import ru.yandex.practicum.filmorate.storage.MpaStorage;
 import ru.yandex.practicum.filmorate.storage.UserStorage;
 
 import java.time.LocalDate;
 import java.util.Collection;
-import java.util.Comparator;
 import java.util.List;
 
 @Slf4j
@@ -22,11 +25,19 @@ public class FilmService {
 
     private final FilmStorage filmStorage;
     private final UserStorage userStorage;
+    private final MpaStorage mpaStorage;
+    private final GenreStorage genreStorage;
 
     @Autowired
-    public FilmService(FilmStorage filmStorage, UserStorage userStorage) {
+    public FilmService(
+            @Qualifier("filmDbStorage") FilmStorage filmStorage,
+            @Qualifier("userDbStorage") UserStorage userStorage,
+            MpaStorage mpaStorage,
+            GenreStorage genreStorage) {
         this.filmStorage = filmStorage;
         this.userStorage = userStorage;
+        this.mpaStorage = mpaStorage;
+        this.genreStorage = genreStorage;
     }
 
     public Collection<Film> findAll() {
@@ -43,25 +54,27 @@ public class FilmService {
 
     public Film create(Film film) {
         validate(film);
+        validateReferences(film);
         return filmStorage.create(film);
     }
 
     public Film update(Film film) {
         validate(film);
+        validateReferences(film);
         return filmStorage.update(film);
     }
 
     public void addLike(Long filmId, Long userId) {
-        Film film = findById(filmId);
+        findById(filmId);
         verifyUserExists(userId);
-        film.getLikes().add(userId);
+        filmStorage.addLike(filmId, userId);
         log.info("Пользователь с id = {} поставил лайк фильму с id = {}", userId, filmId);
     }
 
     public void removeLike(Long filmId, Long userId) {
-        Film film = findById(filmId);
+        findById(filmId);
         verifyUserExists(userId);
-        film.getLikes().remove(userId);
+        filmStorage.removeLike(filmId, userId);
         log.info("Пользователь с id = {} удалил лайк у фильма с id = {}", userId, filmId);
     }
 
@@ -71,10 +84,7 @@ public class FilmService {
             throw new ValidationException("Параметр count должен быть положительным числом");
         }
         log.debug("Запрос {} наиболее популярных фильмов", count);
-        return filmStorage.findAll().stream()
-                .sorted(Comparator.comparingInt((Film film) -> film.getLikes().size()).reversed())
-                .limit(count)
-                .toList();
+        return filmStorage.findPopular(count);
     }
 
     private void verifyUserExists(Long userId) {
@@ -83,6 +93,35 @@ public class FilmService {
                     log.warn("Пользователь с id = {} не найден", userId);
                     return new NotFoundException("Пользователь с id = " + userId + " не найден");
                 });
+    }
+
+    private void validateReferences(Film film) {
+        if (film.getMpa() != null) {
+            Long mpaId = film.getMpa().getId();
+            if (mpaId == null) {
+                throw new ValidationException("Id рейтинга MPA должен быть указан");
+            }
+            if (mpaStorage != null) {
+                mpaStorage.findById(mpaId).orElseThrow(() -> {
+                    log.warn("Рейтинг MPA с id = {} не найден", mpaId);
+                    return new NotFoundException("Рейтинг MPA с id = " + mpaId + " не найден");
+                });
+            }
+        }
+        if (film.getGenres() != null && !film.getGenres().isEmpty()) {
+            for (Genre genre : film.getGenres()) {
+                if (genre == null || genre.getId() == null) {
+                    throw new ValidationException("Id жанра должен быть указан");
+                }
+                if (genreStorage != null) {
+                    Long genreId = genre.getId();
+                    genreStorage.findById(genreId).orElseThrow(() -> {
+                        log.warn("Жанр с id = {} не найден", genreId);
+                        return new NotFoundException("Жанр с id = " + genreId + " не найден");
+                    });
+                }
+            }
+        }
     }
 
     private void validate(Film film) {
