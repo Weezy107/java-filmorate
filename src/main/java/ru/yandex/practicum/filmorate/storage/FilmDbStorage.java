@@ -58,6 +58,19 @@ public class FilmDbStorage implements FilmStorage {
     }
 
     @Override
+    public boolean existsById(Long id) {
+        if (id == null) {
+            return false;
+        }
+        String sql = "SELECT 1 FROM films WHERE film_id = ? LIMIT 1";
+        Integer result = jdbc.query(sql, (rs, rowNum) -> 1, id)
+                .stream()
+                .findFirst()
+                .orElse(null);
+        return result != null;
+    }
+
+    @Override
     public Film create(Film film) {
         if (film == null) {
             log.warn("Ошибка создания фильма: передан пустой запрос");
@@ -80,9 +93,10 @@ public class FilmDbStorage implements FilmStorage {
             return ps;
         }, keyHolder);
         Number key = keyHolder.getKey();
-        if (key != null) {
-            film.setId(key.longValue());
+        if (key == null) {
+            throw new IllegalStateException("Не удалось сохранить фильм: не получен сгенерированный id");
         }
+        film.setId(key.longValue());
         saveFilmGenres(film.getId(), film.getGenres());
         log.info("Добавлен новый фильм в БД: {}", film);
         return findById(film.getId()).orElseThrow(() ->

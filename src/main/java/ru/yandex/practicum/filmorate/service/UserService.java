@@ -45,8 +45,8 @@ public class UserService {
     }
 
     public void addFriend(Long userId, Long friendId) {
-        findById(userId);
-        findById(friendId);
+        verifyUserExists(userId);
+        verifyUserExists(friendId);
         if (userId.equals(friendId)) {
             log.warn("Ошибка добавления в друзья: пользователь с id = {} пытается добавить сам себя", userId);
             throw new ValidationException("Пользователь не может добавить сам себя в друзья");
@@ -56,23 +56,34 @@ public class UserService {
     }
 
     public void removeFriend(Long userId, Long friendId) {
-        findById(userId);
-        findById(friendId);
+        verifyUserExists(userId);
+        verifyUserExists(friendId);
         userStorage.removeFriend(userId, friendId);
         log.info("Пользователь с id = {} удалил из друзей пользователя с id = {}", userId, friendId);
     }
 
     public List<User> getFriends(Long userId) {
-        findById(userId);
+        verifyUserExists(userId);
         log.debug("Запрос списка друзей пользователя с id = {}", userId);
         return userStorage.findFriends(userId);
     }
 
     public List<User> getCommonFriends(Long userId, Long otherId) {
-        findById(userId);
-        findById(otherId);
+        verifyUserExists(userId);
+        verifyUserExists(otherId);
         log.debug("Запрос общих друзей пользователей с id = {} и id = {}", userId, otherId);
         return userStorage.findCommonFriends(userId, otherId);
+    }
+
+    private void verifyUserExists(Long id) {
+        if (id == null) {
+            log.warn("Ошибка проверки пользователя: не указан id");
+            throw new ValidationException("Id пользователя должен быть указан");
+        }
+        if (!userStorage.existsById(id)) {
+            log.warn("Пользователь с id = {} не найден", id);
+            throw new NotFoundException("Пользователь с id = " + id + " не найден");
+        }
     }
 
     private void validate(User user) {

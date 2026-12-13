@@ -51,6 +51,19 @@ public class UserDbStorage implements UserStorage {
     }
 
     @Override
+    public boolean existsById(Long id) {
+        if (id == null) {
+            return false;
+        }
+        String sql = "SELECT 1 FROM users WHERE user_id = ? LIMIT 1";
+        Integer result = jdbc.query(sql, (rs, rowNum) -> 1, id)
+                .stream()
+                .findFirst()
+                .orElse(null);
+        return result != null;
+    }
+
+    @Override
     public User create(User user) {
         if (user == null) {
             log.warn("Ошибка создания пользователя: передан пустой запрос");
@@ -67,9 +80,10 @@ public class UserDbStorage implements UserStorage {
             return ps;
         }, keyHolder);
         Number key = keyHolder.getKey();
-        if (key != null) {
-            user.setId(key.longValue());
+        if (key == null) {
+            throw new IllegalStateException("Не удалось сохранить пользователя: не получен сгенерированный id");
         }
+        user.setId(key.longValue());
         if (user.getFriends() == null) {
             user.setFriends(new HashMap<>());
         }

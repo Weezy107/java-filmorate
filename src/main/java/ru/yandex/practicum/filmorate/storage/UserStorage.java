@@ -11,6 +11,8 @@ public interface UserStorage {
 
     Optional<User> findById(Long id);
 
+    boolean existsById(Long id);
+
     User create(User user);
 
     User update(User user);

@@ -37,6 +37,11 @@ public class InMemoryUserStorage implements UserStorage {
     }
 
     @Override
+    public boolean existsById(Long id) {
+        return id != null && users.containsKey(id);
+    }
+
+    @Override
     public User create(User user) {
         if (user == null) {
             log.warn("Ошибка создания пользователя: передан пустой запрос");

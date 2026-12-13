@@ -89,6 +89,9 @@ class FilmorateDbStorageTests {
                 .isPresent()
                 .hasValueSatisfying(m -> assertThat(m.getName()).isEqualTo("PG-13"));
         assertThat(mpaStorage.findById(999L)).isEmpty();
+        assertThat(mpaStorage.existsById(1L)).isTrue();
+        assertThat(mpaStorage.existsById(999L)).isFalse();
+        assertThat(mpaStorage.existsById(null)).isFalse();
     }
 
     @Test
@@ -104,6 +107,10 @@ class FilmorateDbStorageTests {
                 .isPresent()
                 .hasValueSatisfying(g -> assertThat(g.getName()).isEqualTo("Драма"));
         assertThat(genreStorage.findById(999L)).isEmpty();
+        assertThat(genreStorage.findByIds(List.of(1L, 3L, 999L)))
+                .extracting(Genre::getId)
+                .containsExactly(1L, 3L);
+        assertThat(genreStorage.findByIds(List.of())).isEmpty();
     }
 
     @Test
@@ -130,6 +137,8 @@ class FilmorateDbStorageTests {
 
         userStorage.delete(created.getId());
         assertThat(userStorage.findById(created.getId())).isEmpty();
+        assertThat(userStorage.existsById(created.getId())).isFalse();
+        assertThat(userStorage.existsById(null)).isFalse();
         assertThatThrownBy(() -> userStorage.delete(999L)).isInstanceOf(NotFoundException.class);
     }
 
@@ -200,6 +209,9 @@ class FilmorateDbStorageTests {
 
         filmStorage.delete(f2.getId());
         assertThat(filmStorage.findById(f2.getId())).isEmpty();
+        assertThat(filmStorage.existsById(f1.getId())).isTrue();
+        assertThat(filmStorage.existsById(f2.getId())).isFalse();
+        assertThat(filmStorage.existsById(null)).isFalse();
         assertThatThrownBy(() -> filmStorage.delete(999L)).isInstanceOf(NotFoundException.class);
     }
 }

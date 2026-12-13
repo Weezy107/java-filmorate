@@ -38,6 +38,11 @@ public class InMemoryFilmStorage implements FilmStorage {
     }
 
     @Override
+    public boolean existsById(Long id) {
+        return id != null && films.containsKey(id);
+    }
+
+    @Override
     public Film create(Film film) {
         if (film == null) {
             log.warn("Ошибка создания фильма: передан пустой запрос");

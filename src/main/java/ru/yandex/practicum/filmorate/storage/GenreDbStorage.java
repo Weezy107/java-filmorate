@@ -7,6 +7,8 @@ import ru.yandex.practicum.filmorate.exception.ValidationException;
 import ru.yandex.practicum.filmorate.model.Genre;
 import ru.yandex.practicum.filmorate.storage.mapper.GenreRowMapper;
 
+import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
@@ -30,5 +32,15 @@ public class GenreDbStorage implements GenreStorage {
         String sql = "SELECT genre_id, name FROM genres WHERE genre_id = ?";
         List<Genre> results = jdbc.query(sql, genreRowMapper, id);
         return results.stream().findFirst();
+    }
+
+    @Override
+    public List<Genre> findByIds(Collection<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        String placeholders = String.join(",", Collections.nCopies(ids.size(), "?"));
+        String sql = "SELECT genre_id, name FROM genres WHERE genre_id IN (" + placeholders + ") ORDER BY genre_id";
+        return jdbc.query(sql, genreRowMapper, ids.toArray());
     }
 }

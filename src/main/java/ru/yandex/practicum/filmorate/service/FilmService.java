@@ -15,7 +15,10 @@ import ru.yandex.practicum.filmorate.storage.UserStorage;
 
 import java.time.LocalDate;
 import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -65,14 +68,14 @@ public class FilmService {
     }
 
     public void addLike(Long filmId, Long userId) {
-        findById(filmId);
+        verifyFilmExists(filmId);
         verifyUserExists(userId);
         filmStorage.addLike(filmId, userId);
         log.info("Пользователь с id = {} поставил лайк фильму с id = {}", userId, filmId);
     }
 
     public void removeLike(Long filmId, Long userId) {
-        findById(filmId);
+        verifyFilmExists(filmId);
         verifyUserExists(userId);
         filmStorage.removeLike(filmId, userId);
         log.info("Пользователь с id = {} удалил лайк у фильма с id = {}", userId, filmId);
@@ -87,12 +90,26 @@ public class FilmService {
         return filmStorage.findPopular(count);
     }
 
+    private void verifyFilmExists(Long filmId) {
+        if (filmId == null) {
+            log.warn("Ошибка проверки фильма: не указан id");
+            throw new ValidationException("Id фильма должен быть указан");
+        }
+        if (!filmStorage.existsById(filmId)) {
+            log.warn("Фильм с id = {} не найден", filmId);
+            throw new NotFoundException("Фильм с id = " + filmId + " не найден");
+        }
+    }
+
     private void verifyUserExists(Long userId) {
-        userStorage.findById(userId)
-                .orElseThrow(() -> {
-                    log.warn("Пользователь с id = {} не найден", userId);
-                    return new NotFoundException("Пользователь с id = " + userId + " не найден");
-                });
+        if (userId == null) {
+            log.warn("Ошибка проверки пользователя: не указан id");
+            throw new ValidationException("Id пользователя должен быть указан");
+        }
+        if (!userStorage.existsById(userId)) {
+            log.warn("Пользователь с id = {} не найден", userId);
+            throw new NotFoundException("Пользователь с id = " + userId + " не найден");
+        }
     }
 
     private void validateReferences(Film film) {
@@ -101,24 +118,28 @@ public class FilmService {
             if (mpaId == null) {
                 throw new ValidationException("Id рейтинга MPA должен быть указан");
             }
-            if (mpaStorage != null) {
-                mpaStorage.findById(mpaId).orElseThrow(() -> {
-                    log.warn("Рейтинг MPA с id = {} не найден", mpaId);
-                    return new NotFoundException("Рейтинг MPA с id = " + mpaId + " не найден");
-                });
+            if (mpaStorage != null && !mpaStorage.existsById(mpaId)) {
+                log.warn("Рейтинг MPA с id = {} не найден", mpaId);
+                throw new NotFoundException("Рейтинг MPA с id = " + mpaId + " не найден");
             }
         }
         if (film.getGenres() != null && !film.getGenres().isEmpty()) {
+            Set<Long> genreIds = new LinkedHashSet<>();
             for (Genre genre : film.getGenres()) {
                 if (genre == null || genre.getId() == null) {
                     throw new ValidationException("Id жанра должен быть указан");
                 }
-                if (genreStorage != null) {
-                    Long genreId = genre.getId();
-                    genreStorage.findById(genreId).orElseThrow(() -> {
+                genreIds.add(genre.getId());
+            }
+            if (genreStorage != null) {
+                Set<Long> foundIds = genreStorage.findByIds(genreIds).stream()
+                        .map(Genre::getId)
+                        .collect(Collectors.toSet());
+                for (Long genreId : genreIds) {
+                    if (!foundIds.contains(genreId)) {
                         log.warn("Жанр с id = {} не найден", genreId);
-                        return new NotFoundException("Жанр с id = " + genreId + " не найден");
-                    });
+                        throw new NotFoundException("Жанр с id = " + genreId + " не найден");
+                    }
                 }
             }
         }

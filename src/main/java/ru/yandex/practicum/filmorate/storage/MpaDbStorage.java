@@ -31,4 +31,17 @@ public class MpaDbStorage implements MpaStorage {
         List<Mpa> results = jdbc.query(sql, mpaRowMapper, id);
         return results.stream().findFirst();
     }
+
+    @Override
+    public boolean existsById(Long id) {
+        if (id == null) {
+            return false;
+        }
+        String sql = "SELECT 1 FROM mpa_ratings WHERE mpa_id = ? LIMIT 1";
+        Integer result = jdbc.query(sql, (rs, rowNum) -> 1, id)
+                .stream()
+                .findFirst()
+                .orElse(null);
+        return result != null;
+    }
 }
