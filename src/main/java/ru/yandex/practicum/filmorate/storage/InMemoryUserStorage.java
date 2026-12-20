@@ -4,16 +4,19 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import ru.yandex.practicum.filmorate.exception.NotFoundException;
 import ru.yandex.practicum.filmorate.exception.ValidationException;
+import ru.yandex.practicum.filmorate.model.FriendshipStatus;
 import ru.yandex.practicum.filmorate.model.User;
 
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 @Slf4j
-@Component
+@Component("inMemoryUserStorage")
 public class InMemoryUserStorage implements UserStorage {
     private final Map<Long, User> users = new HashMap<>();
     private long nextId = 1;
@@ -31,6 +34,11 @@ public class InMemoryUserStorage implements UserStorage {
             throw new ValidationException("Id пользователя должен быть указан");
         }
         return Optional.ofNullable(users.get(id));
+    }
+
+    @Override
+    public boolean existsById(Long id) {
+        return id != null && users.containsKey(id);
     }
 
     @Override
@@ -84,6 +92,57 @@ public class InMemoryUserStorage implements UserStorage {
             throw new NotFoundException("Пользователь с id = " + id + " не найден");
         }
         users.remove(id);
+        for (User u : users.values()) {
+            u.getFriends().remove(id);
+        }
         log.info("Был удалён пользователь с id = {}", id);
+    }
+
+    @Override
+    public void addFriend(Long userId, Long friendId) {
+        User user = getExisting(userId);
+        User friend = getExisting(friendId);
+        if (friend.getFriends().containsKey(userId)) {
+            user.getFriends().put(friendId, FriendshipStatus.CONFIRMED);
+            friend.getFriends().put(userId, FriendshipStatus.CONFIRMED);
+        } else {
+            user.getFriends().put(friendId, FriendshipStatus.UNCONFIRMED);
+        }
+    }
+
+    @Override
+    public void removeFriend(Long userId, Long friendId) {
+        User user = getExisting(userId);
+        User friend = getExisting(friendId);
+        user.getFriends().remove(friendId);
+        if (friend.getFriends().containsKey(userId)) {
+            friend.getFriends().put(userId, FriendshipStatus.UNCONFIRMED);
+        }
+    }
+
+    @Override
+    public List<User> findFriends(Long userId) {
+        User user = getExisting(userId);
+        return user.getFriends().keySet().stream()
+                .map(users::get)
+                .filter(u -> u != null)
+                .toList();
+    }
+
+    @Override
+    public List<User> findCommonFriends(Long userId, Long otherId) {
+        User user = getExisting(userId);
+        User other = getExisting(otherId);
+        Set<Long> otherFriends = other.getFriends().keySet();
+        return user.getFriends().keySet().stream()
+                .filter(otherFriends::contains)
+                .map(users::get)
+                .filter(u -> u != null)
+                .toList();
+    }
+
+    private User getExisting(Long id) {
+        return findById(id).orElseThrow(() ->
+                new NotFoundException("Пользователь с id = " + id + " не найден"));
     }
 }

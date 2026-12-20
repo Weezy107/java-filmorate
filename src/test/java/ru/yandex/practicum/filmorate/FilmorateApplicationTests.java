@@ -44,7 +44,7 @@ class FilmorateApplicationTests {
     void setUp() {
         InMemoryFilmStorage filmStorage = new InMemoryFilmStorage();
         InMemoryUserStorage userStorage = new InMemoryUserStorage();
-        FilmService filmService = new FilmService(filmStorage, userStorage);
+        FilmService filmService = new FilmService(filmStorage, userStorage, null, null);
         UserService userService = new UserService(userStorage);
         filmController = new FilmController(filmService);
         userController = new UserController(userService);
@@ -210,7 +210,7 @@ class FilmorateApplicationTests {
     }
 
     @Test
-    void shouldManageMutualFriendsAndCommonFriends() {
+    void shouldManageOneWayFriendsAndCommonFriends() {
         User u1 = userController.create(createValidUser());
         User u2 = createValidUser();
         u2.setEmail("u2@example.com");
@@ -226,7 +226,7 @@ class FilmorateApplicationTests {
         userController.addFriend(u2.getId(), common.getId());
 
         Assertions.assertEquals(1, userController.getFriends(u1.getId()).size());
-        Assertions.assertEquals(2, userController.getFriends(common.getId()).size());
+        Assertions.assertTrue(userController.getFriends(common.getId()).isEmpty());
 
         List<User> commonFriends = userController.getCommonFriends(u1.getId(), u2.getId());
         Assertions.assertEquals(1, commonFriends.size());
@@ -234,7 +234,6 @@ class FilmorateApplicationTests {
 
         userController.removeFriend(u1.getId(), common.getId());
         Assertions.assertTrue(userController.getFriends(u1.getId()).isEmpty());
-        Assertions.assertEquals(1, userController.getFriends(common.getId()).size());
 
         Long u1Id = u1.getId();
         Assertions.assertThrows(ValidationException.class, () -> userController.addFriend(u1Id, u1Id));
@@ -295,5 +294,58 @@ class FilmorateApplicationTests {
                         .content("{\"name\":\"\",\"description\":\"desc\",\"releaseDate\":\"2000-01-01\",\"duration\":100}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").exists());
+    }
+
+    @Test
+    void shouldReturnMpaAndGenresEndpointsAndValidateFilmReferences() throws Exception {
+        mockMvc.perform(get("/mpa"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(5))
+                .andExpect(jsonPath("$[0].id").value(1))
+                .andExpect(jsonPath("$[0].name").value("G"));
+
+        mockMvc.perform(get("/mpa/1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.name").value("G"));
+
+        mockMvc.perform(get("/mpa/999"))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(get("/genres"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(6))
+                .andExpect(jsonPath("$[0].id").value(1))
+                .andExpect(jsonPath("$[0].name").value("Комедия"));
+
+        mockMvc.perform(get("/genres/1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.name").value("Комедия"));
+
+        mockMvc.perform(get("/genres/999"))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(post("/films")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Test\",\"description\":\"desc\",\"releaseDate\":\"2000-01-01\","
+                                + "\"duration\":100,\"mpa\":{\"id\":1},\"genres\":[{\"id\":1},{\"id\":1}]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mpa.id").value(1))
+                .andExpect(jsonPath("$.mpa.name").value("G"))
+                .andExpect(jsonPath("$.genres.length()").value(1))
+                .andExpect(jsonPath("$.genres[0].name").value("Комедия"));
+
+        mockMvc.perform(post("/films")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"BadMpa\",\"description\":\"desc\",\"releaseDate\":\"2000-01-01\","
+                                + "\"duration\":100,\"mpa\":{\"id\":999}}"))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(post("/films")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"BadGenre\",\"description\":\"desc\",\"releaseDate\":\"2000-01-01\","
+                                + "\"duration\":100,\"mpa\":{\"id\":1},\"genres\":[{\"id\":999}]}"))
+                .andExpect(status().isNotFound());
     }
 }

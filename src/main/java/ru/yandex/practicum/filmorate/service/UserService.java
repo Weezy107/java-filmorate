@@ -2,16 +2,15 @@ package ru.yandex.practicum.filmorate.service;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import ru.yandex.practicum.filmorate.exception.NotFoundException;
 import ru.yandex.practicum.filmorate.exception.ValidationException;
-import ru.yandex.practicum.filmorate.model.FriendshipStatus;
 import ru.yandex.practicum.filmorate.model.User;
 import ru.yandex.practicum.filmorate.storage.UserStorage;
 
 import java.util.Collection;
 import java.util.List;
-import java.util.Set;
 
 @Slf4j
 @Service
@@ -19,7 +18,7 @@ public class UserService {
     private final UserStorage userStorage;
 
     @Autowired
-    public UserService(UserStorage userStorage) {
+    public UserService(@Qualifier("userDbStorage") UserStorage userStorage) {
         this.userStorage = userStorage;
     }
 
@@ -46,42 +45,45 @@ public class UserService {
     }
 
     public void addFriend(Long userId, Long friendId) {
-        User user = findById(userId);
-        User friend = findById(friendId);
+        verifyUserExists(userId);
+        verifyUserExists(friendId);
         if (userId.equals(friendId)) {
             log.warn("Ошибка добавления в друзья: пользователь с id = {} пытается добавить сам себя", userId);
             throw new ValidationException("Пользователь не может добавить сам себя в друзья");
         }
-        user.getFriends().put(friendId, FriendshipStatus.CONFIRMED);
-        friend.getFriends().put(userId, FriendshipStatus.CONFIRMED);
-        log.info("Пользователи с id = {} и id = {} теперь друзья", userId, friendId);
+        userStorage.addFriend(userId, friendId);
+        log.info("Пользователь с id = {} добавил в друзья пользователя с id = {}", userId, friendId);
     }
 
     public void removeFriend(Long userId, Long friendId) {
-        User user = findById(userId);
-        User friend = findById(friendId);
-        user.getFriends().remove(friendId);
-        friend.getFriends().remove(userId);
-        log.info("Пользователи с id = {} и id = {} удалены из друзей друг друга", userId, friendId);
+        verifyUserExists(userId);
+        verifyUserExists(friendId);
+        userStorage.removeFriend(userId, friendId);
+        log.info("Пользователь с id = {} удалил из друзей пользователя с id = {}", userId, friendId);
     }
 
     public List<User> getFriends(Long userId) {
-        User user = findById(userId);
+        verifyUserExists(userId);
         log.debug("Запрос списка друзей пользователя с id = {}", userId);
-        return user.getFriends().keySet().stream()
-                .map(this::findById)
-                .toList();
+        return userStorage.findFriends(userId);
     }
 
     public List<User> getCommonFriends(Long userId, Long otherId) {
-        User user = findById(userId);
-        User other = findById(otherId);
-        Set<Long> otherFriends = other.getFriends().keySet();
+        verifyUserExists(userId);
+        verifyUserExists(otherId);
         log.debug("Запрос общих друзей пользователей с id = {} и id = {}", userId, otherId);
-        return user.getFriends().keySet().stream()
-                .filter(otherFriends::contains)
-                .map(this::findById)
-                .toList();
+        return userStorage.findCommonFriends(userId, otherId);
+    }
+
+    private void verifyUserExists(Long id) {
+        if (id == null) {
+            log.warn("Ошибка проверки пользователя: не указан id");
+            throw new ValidationException("Id пользователя должен быть указан");
+        }
+        if (!userStorage.existsById(id)) {
+            log.warn("Пользователь с id = {} не найден", id);
+            throw new NotFoundException("Пользователь с id = " + id + " не найден");
+        }
     }
 
     private void validate(User user) {
